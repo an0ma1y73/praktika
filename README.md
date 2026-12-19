@@ -16,7 +16,8 @@
 
 1. **Git** — <https://git-scm.com/downloads>
 2. **Python 3.11+** (рекомендуется 3.14) — <https://www.python.org/downloads/>  
-   При установке отметьте **Add Python to PATH**.
+   При установке обязательно отметьте **Add Python to PATH**, затем **перезапустите PowerShell**.  
+   Если при `python --version` появляется сообщение «Python was not found … Microsoft Store», значит Python не установлен: скачайте его с сайта и повторите проверку. Альтернативно можно использовать лаунчер `py`: `py --version`.
 3. **Node.js 20.9+** (рекомендуется 24) — <https://nodejs.org/>
 4. **Ollama** — <https://ollama.com/download>
 
@@ -50,6 +51,8 @@ git pull
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(32))"
+# если python не найден, используйте лаунчер:
+py -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 Скопируйте примеры конфигурации и вставьте созданный токен в оба файла:
@@ -72,6 +75,7 @@ notepad web\.env.local
 ```powershell
 cd mcp_server
 python -m venv .venv
+# если python не найден: py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 cd ..
@@ -246,6 +250,7 @@ praktika/
 | На главной «MCP-сервер — недоступен» | Не запущен `server.py` или занят порт 8000. Проверьте первую консоль. |
 | «Языковая модель — недоступна» | Не запущена Ollama или не скачана модель. Выполните `ollama pull qwen3:4b-instruct`. |
 | Пустой список заявок | База удалена. Перезапустите сервер — `init_db` создаст схему и примеры заново. |
+| `Python was not found … Microsoft Store` | Python не установлен либо включён псевдоним Store. Установите Python с <https://www.python.org/downloads/> с галочкой **Add Python to PATH**, перезапустите терминал. Если он уже установлен — отключите псевдонимы `python.exe`/`python3.exe` в `Параметры → Приложения → Дополнительные параметры → Псевдонимы приложений` и используйте `py`. |
 | `python` не активирует `.venv` в PowerShell | Выполните `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. |
 | Ошибки сборки после клонирования | Повторите `npm install` в папке `web`. |
 | Чат не отвечает | Проверьте, что запущены все три процесса и модель загружена в Ollama. |

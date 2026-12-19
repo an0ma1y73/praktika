@@ -26,24 +26,16 @@ export function SiteNav() {
   const active = activeHref(pathname);
 
   return (
-    <nav aria-label="Основная навигация" className="overflow-x-auto">
-      <ul className="flex min-w-max gap-1">
-        {NAV.map((item) => (
-          <li key={item.href}>
-            <Link
-              href={item.href}
-              aria-current={active === item.href ? "page" : undefined}
-              className={`block whitespace-nowrap rounded-md px-3 py-2 text-sm ${
-                active === item.href
-                  ? "bg-blue-50 font-medium text-blue-700"
-                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-              }`}
-            >
-              {item.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <nav className="site-nav" aria-label="Основная навигация">
+      {NAV.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={active === item.href ? "page" : undefined}
+        >
+          {item.label}
+        </Link>
+      ))}
     </nav>
   );
 }

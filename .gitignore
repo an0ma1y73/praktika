@@ -3,6 +3,7 @@
 __pycache__/
 *.pyc
 .env
+.env.local
 tickets.db
 
 # Node.js / Next.js

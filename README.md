@@ -1,51 +1,268 @@
 # Веб-ассистент IT-отдела (Next.js + MCP + Ollama)
 
-**Студент:** Стеблин Иван Владимирович
-**Предметная область:** Заявки в IT-отделении организации (создание тикетов, назначение инженеров, смена статусов, расчёт SLA).
+**Студент:** Стеблин Иван Владимирович  
+**Группа:** ИСП-9.20  
+**База практики:** ИП Шарапов Александр Евгеньевич  
+**Сроки практики:** 10.11.2026 – 21.12.2026  
+**Предметная область:** заявки в IT-отделении организации — создание тикета, назначение исполнителя, смена статуса, закрытие, эскалация; расчёт времени реакции и нагрузки инженеров.
 
-## Описание проекта
-Проект представляет собой веб-приложение для управления заявками, состоящее из двух частей:
-1. **Панель управления** — классический интерфейс для работы без языковой модели.
-2. **Чат-ассистент** — естественно-языковой интерфейс, где LLM (локальная модель) вызывает инструменты MCP-сервера для выполнения операций.
+Проект состоит из двух частей: **веб-панели** (работа с заявками без языковой модели) и **чат-ассистента** (модель сама вызывает инструменты собственного MCP-сервера). Обе части используют одну и ту же серверную логику.
 
-## Технологический стек
-- **MCP-сервер:** Python 3, библиотека `mcp[cli]==2.1.1`. Транспорт: Streamable HTTP на порту 8000 (путь `/mcp`).
-- **База данных:** SQLite (файл `tickets.db`). Данные переживают перезапуск сервера.
-- **Бэкенд веб-приложения:** Next.js 16.3.0 (App Router), TypeScript, AI SDK (`ai@7.0.133`).
-- **Внешний сервис:** `https://mocks.academy.sharapov.biz` (используется API `er-api` для получения курсов валют к рублю).
-- **Языковая модель:** Локальная модель `qwen3:4b-instruct` через Ollama (порт 11434).
+---
 
-## Реализованные примитивы MCP
+## 1. Быстрый старт на чистом ПК (Windows, PowerShell)
 
-### Инструменты (Tools):
-- `search_tickets` — поиск заявок с фильтрами по статусу и приоритету.
-- `get_ticket` — получение подробной карточки заявки.
-- `create_ticket` — создание новой заявки.
-- `assign_engineer` — назначение инженера (с фиксацией времени реакции).
-- `change_status` — смена статуса заявки.
-- `escalate_ticket` — эскалация заявки руководству.
-- `close_ticket` — безвозвратное закрытие заявки *(требует подтверждения человеком в интерфейсе)*.
-- `get_currency_rate` — получение курса валют через внешний API.
-- `get_engineer_load` — расчёт текущей нагрузки на инженеров и среднего времени реакции.
+### 1.1 Что нужно установить
 
-### Ресурсы (Resources):
-- `tickets://list` — список всех заявок в JSON.
-- `tickets://categories` — справочник категорий (SLA), инженеров, статусов и приоритетов.
-- `tickets://tickets/{ticket_id}` — карточка конкретной заявки.
+1. **Git** — <https://git-scm.com/downloads>
+2. **Python 3.11+** (рекомендуется 3.14) — <https://www.python.org/downloads/>  
+   При установке отметьте **Add Python to PATH**.
+3. **Node.js 20.9+** (рекомендуется 24) — <https://nodejs.org/>
+4. **Ollama** — <https://ollama.com/download>
 
-### Промпты (Prompts):
-- `triage_ticket` — шаблон запроса для разбора заявки (анализ SLA и нагрузки).
+Проверка установки:
 
-## Инструкция по локальному запуску
+```powershell
+git --version
+python --version
+node --version
+npm --version
+ollama --version
+```
 
-Для работы приложения необходимо запустить три процесса в разных терминалах.
+### 1.2 Клонирование репозитория
 
-### 1. MCP-сервер (Python)
+```powershell
+git clone https://github.com/an0ma1y73/praktika.git
+cd praktika
+```
+
+Если каталог `praktika` уже есть и нужно обновить код:
+
+```powershell
+cd praktika
+git pull
+```
+
+### 1.3 Создание токена и файлов окружения
+
+Токен должен быть **одинаковым** в серверной и веб-части. Сгенерируйте его:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Скопируйте примеры конфигурации и вставьте созданный токен в оба файла:
+
+```powershell
+Copy-Item mcp_server\.env.example mcp_server\.env
+Copy-Item web\.env.example web\.env.local
+notepad mcp_server\.env
+notepad web\.env.local
+```
+
+В `mcp_server/.env` замените `MCP_TOKEN=replace-with-a-long-random-token` на созданный токен.
+
+В `web/.env.local` замените `MCP_TOKEN=replace-with-the-same-token-as-mcp-server` на **тот же** токен.
+
+> Файлы `.env` и `.env.local` не попадают в Git. База `tickets.db` тоже не коммитится: при первом запуске сервер создаст её сам и заполнит примерами.
+
+### 1.4 Установка зависимостей
+
 ```powershell
 cd mcp_server
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-# Задайте токен (или создайте файл .env)
-$env:MCP_TOKEN = "secret-token"
+cd ..
+cd web
+npm install
+cd ..
+```
+
+Если PowerShell запрещает активацию виртуального окружения, выполните один раз:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+### 1.5 Скачивание модели
+
+```powershell
+ollama pull qwen3:4b-instruct
+```
+
+Ollama после установки запускается сама и слушает `127.0.0.1:11434`.
+
+### 1.6 Запуск
+
+Нужны **три отдельные консоли PowerShell**.
+
+**Консоль 1 — MCP-сервер:**
+
+```powershell
+cd praktika\mcp_server
+.venv\Scripts\Activate.ps1
 python server.py
+```
+
+Сервер поднимается по адресу `http://127.0.0.1:8000/mcp`.
+
+**Консоль 2 — веб-панель:**
+
+```powershell
+cd praktika\web
+npm run dev
+```
+
+Откройте <http://localhost:3000>.
+
+**Консоль 3 — приёмочные проверки:**
+
+```powershell
+cd praktika\mcp_server
+.venv\Scripts\Activate.ps1
+python check.py
+```
+
+Ожидаемый результат: `успешно 26, ошибок 0`.
+
+### 1.7 Проверка Documentation
+
+Дополнительно в папке `web` можно выполнить:
+
+```powershell
+npm run lint
+npm run build
+```
+
+На главной странице должны быть зелёные индикаторы «MCP-сервер — работает» и «Языковая модель — работает».
+
+---
+
+## 2. macOS / Linux
+
+Отличия только в активации виртуального окружения:
+
+```bash
+git clone https://github.com/an0ma1y73/praktika.git
+cd praktika
+python3 -m venv mcp_server/.venv
+source mcp_server/.venv/bin/activate
+pip install -r mcp_server/requirements.txt
+cp mcp_server/.env.example mcp_server/.env
+cp web/.env.example web/.env.local
+# отредактируйте оба файла и вставьте одинаковый токен
+cd web && npm install && cd ..
+ollama pull qwen3:4b-instruct
+```
+
+Запуск:
+
+```bash
+# терминал 1
+source mcp_server/.venv/bin/activate && python mcp_server/server.py
+# терминал 2
+cd web && npm run dev
+# терминал 3
+source mcp_server/.venv/bin/activate && python mcp_server/check.py
+```
+
+---
+
+## 3. Структура проекта
+
+```text
+praktika/
+├── README.md
+├── JOURNAL.md
+├── mcp_server/
+│   ├── server.py          # инструменты, ресурсы, промпт, авторизация
+│   ├── db.py              # SQLite: схема, сиды, параметризованные запросы
+│   ├── check.py           # приёмочный клиент (26 проверок)
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── tickets.db         # создаётся при первом запуске, не коммитится
+└── web/
+    ├── app/               # страницы, Server Actions, /api/chat, /api/prompts
+    ├── lib/               # MCP-клиент, модель, подтверждения, справочник
+    ├── types/             # общие типы TypeScript
+    ├── package.json
+    └── .env.example
+```
+
+---
+
+## 4. Реализованные примитивы MCP
+
+### Инструменты
+
+| Инструмент | Назначение |
+|---|---|
+| `search_tickets` | поиск по заголовку и описанию, фильтры по статусу и приоритету |
+| `get_ticket` | полная карточка заявки с SLA, инженером и временем реакции |
+| `create_ticket` | создание заявки в статусе «новая» |
+| `assign_engineer` | назначение инженера и фиксация времени реакции |
+| `change_status` | смена статуса, кроме закрытия |
+| `escalate_ticket` | перевод в статус «эскалирована» |
+| `close_ticket` | необратимое закрытие — только с подтверждения человека |
+| `get_currency_rate` | курс валюты внешнего сервиса и пересчёт в рубли |
+| `get_engineer_load` | открытые заявки и среднее время реакции по инженерам |
+
+### Ресурсы
+
+- `tickets://list` — список всех заявок в JSON;
+- `tickets://categories` — категории с SLA, инженеры, статусы, приоритеты, ограничения;
+- `tickets://tickets/{ticket_id}` — карточка одной заявки по шаблону.
+
+### Промпт
+
+- `triage_ticket` — разбор заявки с подстановкой SLA и нагрузки инженеров.
+
+---
+
+## 5. Переменные окружения
+
+| Файл | Переменная | Назначение |
+|---|---|---|
+| `mcp_server/.env` | `MCP_TOKEN` | токен доступа к MCP-серверу |
+| | `MCP_HOST`, `MCP_PORT` | адрес и порт (по умолчанию `127.0.0.1:8000`) |
+| | `ACADEMY_API_URL` | базовый адрес сервиса учебных API |
+| | `ACADEMY_API_FAULT` | управляемый отказ для проверки ошибок (обычно закомментирован) |
+| | `TICKETS_DB` | необязательный путь к файлу SQLite |
+| `web/.env.local` | `MCP_URL` | адрес MCP-сервера, `http://127.0.0.1:8000/mcp` |
+| | `MCP_TOKEN` | тот же токен, что на сервере |
+| | `LLM_PROVIDER`, `LLM_MODEL` | `ollama` и `qwen3:4b-instruct` |
+| | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` |
+| | `TOOL_APPROVAL_SECRET` | необязательный секрет подписи подтверждений |
+
+---
+
+## 6. Частые проблемы
+
+| Симптом | Причина и решение |
+|---|---|
+| `401 Unauthorized` | Токены в `mcp_server/.env` и `web/.env.local` не совпадают. Скопируйте один и тот же токен. |
+| На главной «MCP-сервер — недоступен» | Не запущен `server.py` или занят порт 8000. Проверьте первую консоль. |
+| «Языковая модель — недоступна» | Не запущена Ollama или не скачана модель. Выполните `ollama pull qwen3:4b-instruct`. |
+| Пустой список заявок | База удалена. Перезапустите сервер — `init_db` создаст схему и примеры заново. |
+| `python` не активирует `.venv` в PowerShell | Выполните `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. |
+| Ошибки сборки после клонирования | Повторите `npm install` в папке `web`. |
+| Чат не отвечает | Проверьте, что запущены все три процесса и модель загружена в Ollama. |
+
+---
+
+## 7. Безопасность
+
+- Не коммитьте `.env`, `.env.local`, `tickets.db`, `.venv`, `node_modules`, `.next`.
+- Токен и адрес MCP живут только на сервере Next.js и не передаются в браузер.
+- Закрытие заявки — необратимая операция и всегда требует подтверждения человеком.
+- Тексты из базы и внешнего сервиса считаются данными, а не инструкциями для модели.
+
+Если токен когда-либо попадал в репозиторий, сгенерируйте новый и замените его в обоих файлах окружения.
+
+---
+
+## 8. Технологии
+
+Python 3.14, `mcp[cli]==2.1.1`, `httpx2==2.16.0`, `python-dotenv==1.2.4`, SQLite, Node.js 24, Next.js 16.3.0, React 19.2.8, Tailwind CSS 4, AI SDK 7.0.133, `@ai-sdk/mcp` 2.0.71, `ai-sdk-ollama` 4.4.0, TypeScript, модель `qwen3:4b-instruct` через Ollama.

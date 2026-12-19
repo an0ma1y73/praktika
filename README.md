@@ -70,6 +70,21 @@ notepad web\.env.local
 
 > Файлы `.env` и `.env.local` не попадают в Git. База `tickets.db` тоже не коммитится: при первом запуске сервер создаст её сам и заполнит примерами.
 
+Если вы работаете в **Git Bash**, а не в PowerShell, используйте `cp` и прямые слеши:
+
+```bash
+cp mcp_server/.env.example mcp_server/.env
+cp web/.env.example web/.env.local
+notepad mcp_server/.env
+notepad web/.env.local
+```
+
+Активация виртуального окружения в Git Bash:
+
+```bash
+source .venv/Scripts/activate
+```
+
 ### 1.4 Установка зависимостей
 
 ```powershell
@@ -251,6 +266,7 @@ praktika/
 | «Языковая модель — недоступна» | Не запущена Ollama или не скачана модель. Выполните `ollama pull qwen3:4b-instruct`. |
 | Пустой список заявок | База удалена. Перезапустите сервер — `init_db` создаст схему и примеры заново. |
 | `Python was not found … Microsoft Store` | Python не установлен либо включён псевдоним Store. Установите Python с <https://www.python.org/downloads/> с галочкой **Add Python to PATH**, перезапустите терминал. Если он уже установлен — отключите псевдонимы `python.exe`/`python3.exe` в `Параметры → Приложения → Дополнительные параметры → Псевдонимы приложений` и используйте `py`. |
+| `Copy-Item: command not found` | Вы в Git Bash, а инструкция написана для PowerShell. Используйте `cp mcp_server/.env.example mcp_server/.env` и `cp web/.env.example web/.env.local`. |
 | `python` не активирует `.venv` в PowerShell | Выполните `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. |
 | Ошибки сборки после клонирования | Повторите `npm install` в папке `web`. |
 | Чат не отвечает | Проверьте, что запущены все три процесса и модель загружена в Ollama. |
